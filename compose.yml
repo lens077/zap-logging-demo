@@ -1,0 +1,23 @@
+services:
+  fluent-bit:
+    image: cr.fluentbit.io/fluent/fluent-bit:latest
+    ports:
+      - "24224:24224" # 暴露 forward 端口供应用传输日志
+    volumes:
+      - ./configs/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf
+      - ./configs/parsers.conf:/fluent-bit/etc/parsers.conf
+    restart: always
+
+  app:
+    build: .
+    environment:
+      - LOG_FORMAT=console # console/json
+      - LOG_LEVEL=warn  # 修改为 debug,info, warn, error 即可过滤低级日志
+    depends_on:
+      - fluent-bit
+    logging:
+      # 关键点：将 stdout 接管并发送给同在一个网络下的 Fluent Bit
+      driver: "fluentd"
+      options:
+        fluentd-address: localhost:24224
+        tag: app.logs.myapp
